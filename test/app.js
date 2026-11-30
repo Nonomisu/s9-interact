@@ -3145,6 +3145,9 @@ const pmMine = () => myChars().map(c => c.id).filter(id => PM_PROFILES[id]);
 const pmAs = () => { const m = pmMine(); return m.includes(pmView.as) ? pmView.as : m[0] || null; };
 const pmVisibleTo = () => PLAYERS.map(x => x.id);
 const pmThreadsOf = id => Object.entries(PM_THREADS).filter(([, t]) => t && (t.a === id || t.b === id)).sort((x, y) => y[1].at - x[1].at);
+// PNJ joués par l'administrateur (MJ) : pm_threads avec npc.mj, l'administrateur fait partie des joueurs de la conversation.
+const pmIsMj = t => !!t?.npc?.mj && (t.players || []).includes(me) && playerOf(t.a) !== me;
+const pmMjThreads = () => isAdminMe() ? Object.entries(PM_THREADS).filter(([, t]) => pmIsMj(t)).sort((x, y) => y[1].at - x[1].at) : [];
 const pmUnread = t => (t.at || 0) > (t.seen?.[me] || 0) && t.lastBy !== me;
 const pmName = (t, id) => { const o = t.a === id ? t.b : t.a; return o ? PM_PROFILES[o]?.pseudo || nameOf(o) : t.npc?.name || 'Inconnu·e'; };
 const pmPix = name => { let h = 0; for (const ch of String(name)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -3160,13 +3163,17 @@ const pmProfileHtml = (id, own) => { const p = PM_PROFILES[id]; if (!p) return '
       <dl>${[['vit', 'Vit à'], ['traine', 'Traîne à'], ['cherche', 'Cherche'], ['interet', 'Intéressé·e par'], ['passions', 'Passions'], ['naime', "N'aime pas"]].filter(([k]) => p[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(p[k])}</dd>`).join('')}</dl>
       ${p.bio ? `<p class="pm-bio">${esc(p.bio)}</p>` : ''}
       ${own ? `<button type="button" class="btn" data-pm-edit="${id}">${icon('pencil')} Modifier le profil</button>`
-        : pmAs() ? `<button type="button" class="btn" data-pm-write="${id}">${icon('send')} Envoyer un message</button>` : ''}
+        : (pmAs() ? `<button type="button" class="btn" data-pm-write="${id}">${icon('send')} Envoyer un message</button>` : '')
+          + (isAdminMe() && playerOf(id) !== me ? ` <button type="button" class="btn" data-pm-mjnew="${id}">${icon('users')} Écrire en tant que PNJ</button>` : '')}
     </div></article>`; };
 function renderPm() {
   root.className = 't-s9';
   const mine = pmMine(), as = pmAs(), t = pmView.thread && PM_THREADS[pmView.thread];
   const unread = as ? pmThreadsOf(as).filter(([, x]) => pmUnread(x)).length : 0;
-  const body = !myChars().length ? '<p class="reserved">Aucun personnage à toi ici.</p>'
+  const mjUnread = pmMjThreads().filter(([, x]) => pmUnread(x)).length;
+  const body = t && pmIsMj(t) ? pmMjThreadHtml(pmView.thread, t)
+    : pmView.tab === 'mj' && isAdminMe() ? pmMjHtml()
+    : !myChars().length ? '<p class="reserved">Aucun personnage à toi ici.</p>'
     : t ? pmThreadHtml(pmView.thread, t, as)
     : pmView.tab === 'profile' ? (as ? pmProfileHtml(as, true) : '') + (myChars().filter(c => !PM_PROFILES[c.id]).length ? `<p class="home-links">${myChars().filter(c => !PM_PROFILES[c.id]).map(c => `<button type="button" class="chip-link" data-pm-edit="${c.id}">${icon('plus')}Créer le profil de ${esc(c.name)}</button>`).join('')}</p>` : '')
     : pmView.tab === 'discover' ? pmDiscoverHtml(as)
@@ -3176,10 +3183,10 @@ function renderPm() {
     <header class="pm-top"><p class="kicker">${APP_NAME} · rencontres</p><h1 class="pm-logo" aria-label="Pixel Meet">Pixel<span>♥</span>Meet</h1>
       <p class="pm-private">${icon('lock')}Privé : seuls toi et les joueurs à qui tu écris voyez ces messages. Ni Discord, ni chronique, ni Journée RP.</p></header>
     ${mine.length > 1 ? `<div class="we-as"><span>Profil</span><div class="place-list">${mine.map(id => `<button type="button" data-pm-as="${id}" aria-pressed="${id === as}">${esc(PM_PROFILES[id].pseudo || nameOf(id))}</button>`).join('')}</div></div>` : ''}
-    <div class="tabs pm-tabs" role="tablist">${[['inbox', 'Messages' + (unread ? ` (${unread})` : '')], ['profile', 'Mon profil'], ['discover', 'Découvrir'], ['settings', 'Réglages']]
+    <div class="tabs pm-tabs" role="tablist">${[['inbox', 'Messages' + (unread ? ` (${unread})` : '')], ['profile', 'Mon profil'], ['discover', 'Découvrir'], ['settings', 'Réglages'], ...(isAdminMe() ? [['mj', 'PNJ (MJ)' + (mjUnread ? ` (${mjUnread})` : '')]] : [])]
       .map(([k, l]) => `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${!t && pmView.tab === k}">${l}</button>`).join('')}</div>
     ${body}`;
-  if (t && as && (t.seen?.[me] || 0) < (t.at || 0)) { (t.seen ||= {})[me] = Date.now(); window.RP_SYNC?.s9PmSeen?.(pmView.thread); renderNav(); }
+  if (t && (as || pmIsMj(t)) && (t.seen?.[me] || 0) < (t.at || 0)) { (t.seen ||= {})[me] = Date.now(); window.RP_SYNC?.s9PmSeen?.(pmView.thread); renderNav(); }
 }
 const pmInboxHtml = as => { const list = pmThreadsOf(as);
   return list.length ? `<ul class="pm-inbox">${list.map(([id, t]) => `<li><button type="button" class="pm-thread ${pmUnread(t) ? 'unread' : ''}" data-pm-thread="${id}">
@@ -3195,9 +3202,43 @@ const pmThreadHtml = (id, t, as) => {
     <div class="special-row"><textarea id="pm-text" maxlength="800" placeholder="Répondre en tant que ${esc(PM_PROFILES[as]?.pseudo || nameOf(as))}…"></textarea></div>
     <p class="home-links"><button type="button" class="btn" data-pm-send="${id}">Envoyer</button>
       ${t.npc && canEdit(as) ? `<button type="button" class="chip-link" data-pm-date="${id}">${icon('calendar')}Noter un rendez-vous sur la fiche de ${esc(nameOf(as))}</button>` : ''}</p>
-    <p class="reserved">${t.npc ? "Pour l'instant, les PNJ ne répondent pas : la suite se joue en RP ou sur la fiche du jour." : 'Seuls les deux joueurs de cette conversation la voient.'}</p>
+    <p class="reserved">${t.npc?.mj ? 'Ce PNJ peut te répondre.' : t.npc ? "Pour l'instant, les PNJ ne répondent pas : la suite se joue en RP ou sur la fiche du jour." : 'Seuls les deux joueurs de cette conversation la voient.'}</p>
   </section>`;
 };
+const pmMjHtml = () => { const list = pmMjThreads();
+  return `<section class="pm-set"><h2>PNJ joués par le MJ</h2>
+    <p class="reserved">Réservé à l'administrateur. Tu écris en tant que PNJ ; le personnage reçoit le message comme une accroche et peut te répondre.</p>
+    <p class="home-links"><button type="button" class="btn primary" data-pm-mjnew="">${icon('plus')}Nouveau message de PNJ</button></p></section>
+    ${list.length ? `<ul class="pm-inbox">${list.map(([id, t]) => `<li><button type="button" class="pm-thread ${pmUnread(t) ? 'unread' : ''}" data-pm-thread="${id}">
+      ${pmPix(t.npc.name)}<span class="pm-nm">${esc(t.npc.name)} → ${esc(PM_PROFILES[t.a]?.pseudo || nameOf(t.a))} <small>${esc(nameOf(t.a))}</small></span>
+      <span class="pm-pv">${esc(t.last || '')}</span><span class="pm-tm">${s9time(t.at)}</span></button></li>`).join('')}</ul>` : '<p class="reserved">Aucune conversation de PNJ pour l\'instant.</p>'}`; };
+const pmMjThreadHtml = (id, t) => {
+  const msgs = (PM_MSGS[id] || []).slice().sort((a, b) => a.at - b.at), to = PM_PROFILES[t.a]?.pseudo || nameOf(t.a);
+  return `<section class="pm-convo">
+    <p><button type="button" class="chip-link" data-pm-tab="mj">${icon('back')}PNJ (MJ)</button></p>
+    <div class="pm-head">${pmPix(t.npc.name)}<b>${esc(t.npc.name)} → ${esc(to)}</b><span>${esc(String(t.npc.age || ''))} ans · ${esc(t.npc.job || '')} · joué par toi</span></div>
+    ${msgs.map(m => `<div class="pm-bub ${m.from === 'npc' ? 'me' : 'them'}">${esc(m.text)}<small>${s9hour(m.at)}</small></div>`).join('') || '<p class="reserved">Chargement…</p>'}
+    <div class="special-row"><textarea id="pm-text" maxlength="800" placeholder="Écrire en tant que ${esc(t.npc.name)}…"></textarea></div>
+    <p class="home-links"><button type="button" class="btn" data-pm-mjsend="${id}">Envoyer</button></p>
+    <p class="reserved">${esc(nameOf(t.a))} voit ce message comme venant de ${esc(t.npc.name)}.</p>
+  </section>`;
+};
+const openPmMj = to => { const targets = Object.keys(PM_PROFILES).filter(id => playerOf(id) !== me), sel = to || targets[0];
+  if (!targets.length) return;
+  s9sheet(`<div class="s9-row"><h2>${icon('users')}Message de PNJ</h2><button type="button" class="link ico-btn" data-s9-close aria-label="Fermer">${icon('cross')}</button></div>
+    <div class="s9-field"><span>À</span><div class="place-list">${targets.map(id => `<button type="button" data-pm-mjto="${id}" aria-pressed="${id === sel}">${esc(PM_PROFILES[id].pseudo || nameOf(id))} · ${esc(nameOf(id))}</button>`).join('')}</div></div>
+    <label class="s9-field"><span>Nom du PNJ</span><input type="text" id="mj-name" maxlength="40" placeholder="ex. : Lenny"></label>
+    <label class="s9-field"><span>Âge</span><input type="text" id="mj-age" maxlength="3" inputmode="numeric"></label>
+    <label class="s9-field"><span>Métier</span><input type="text" id="mj-job" maxlength="60"></label>
+    <div class="s9-field"><span>Ton</span><div class="place-list">${PM_TONES.map(([k, l], i) => `<button type="button" data-pm-mjtone="${k}" aria-pressed="${i === 0}">${l}</button>`).join('')}</div></div>
+    <label class="s9-field"><span>Message</span><textarea id="mj-text" maxlength="800"></textarea></label>
+    <p class="reserved" id="mj-msg"></p>
+    <button type="button" class="btn primary" data-pm-mjgo>Envoyer</button>`, 's9-pink'); };
+const pmMjPost = (id, th, text) => {
+  const m = { from: 'npc', by: me, text, at: Date.now() }; (PM_MSGS[id] ||= []).push(m);
+  Object.assign(th, { last: text.slice(0, 120), at: m.at, lastBy: me }); (th.seen ||= {})[me] = m.at;
+  window.RP_SYNC?.s9PmSend?.(id, th, m);
+  s9news(playerOf(th.a), 'Pixel Meet · nouveau message', 'pm:' + id + ':' + m.at, null); };
 const pmDiscoverHtml = as => { const list = Object.keys(PM_PROFILES).filter(id => playerOf(id) !== me && PM_PROFILES[id].visibleTo?.includes(me));
   return list.length ? list.map(id => pmProfileHtml(id, false)).join('') : '<p class="reserved">Aucun autre profil pour l\'instant.</p>'; };
 const pmSettingsHtml = as => { const p = PM_PROFILES[as], mix = p.mix || { classique: 50, taquin: 30, direct: 20 }, tot = (mix.classique + mix.taquin + mix.direct) || 1;
@@ -3248,7 +3289,23 @@ document.addEventListener('click', e => {
     window.RP_SYNC?.s9PmSend?.(id, th, m);
     const other = th.a === from ? th.b : th.a;
     if (other) s9news(playerOf(other), 'Pixel Meet · nouveau message', 'pm:' + id + ':' + m.at, null);
+    if (th.npc?.mj) th.players.filter(x => x !== me).forEach(x => s9news(x, 'Pixel Meet · réponse à ' + th.npc.name, 'pm:' + id + ':' + m.at, null));
     return renderPm(); }
+  const mn = t.closest('[data-pm-mjnew]'); if (mn && isAdminMe()) return openPmMj(mn.dataset.pmMjnew || null);
+  const mt = t.closest('[data-pm-mjto], [data-pm-mjtone]');
+  if (mt) { const k = mt.dataset.pmMjto ? 'data-pm-mjto' : 'data-pm-mjtone'; document.querySelectorAll(`[${k}]`).forEach(b => b.setAttribute('aria-pressed', b === mt)); return; }
+  if (t.closest('[data-pm-mjgo]') && isAdminMe()) {
+    const to = document.querySelector('[data-pm-mjto][aria-pressed="true"]')?.dataset.pmMjto, name = document.getElementById('mj-name').value.trim(),
+      text = document.getElementById('mj-text').value.trim(), msg = document.getElementById('mj-msg');
+    if (!to || !name || !text) return msg.textContent = 'Indique au moins le nom du PNJ et le message.';
+    const at = Date.now(), id = `mj-${to}-${at.toString(36)}`,
+      npc = { name, age: document.getElementById('mj-age').value.trim(), job: document.getElementById('mj-job').value.trim(),
+        tone: document.querySelector('[data-pm-mjtone][aria-pressed="true"]')?.dataset.pmMjtone || 'classique', mj: true };
+    PM_THREADS[id] = { a: to, b: null, npc, players: [...new Set([playerOf(to), me])], last: '', at, lastBy: me, seen: {} };
+    pmMjPost(id, PM_THREADS[id], text); pmView.tab = 'mj'; pmView.thread = id; s9close(); go('pm'); return; }
+  const ms = t.closest('[data-pm-mjsend]');
+  if (ms) { const id = ms.dataset.pmMjsend, th = PM_THREADS[id], txt = document.getElementById('pm-text')?.value.trim(); if (!pmIsMj(th) || !txt) return;
+    pmMjPost(id, th, txt); return renderPm(); }
   const dt = t.closest('[data-pm-date]');
   if (dt) { const th = PM_THREADS[dt.dataset.pmDate], as2 = pmAs(); if (!th?.npc || !canEdit(as2)) return;
     const l = 'Rendez-vous Pixel Meet avec ' + th.npc.name, s = state[as2]; if (!s.specials.includes(l)) s.specials.push(l); s.checked.add(l);
@@ -3262,7 +3319,7 @@ S9.applyPm = (profiles, threads) => {
   if (threads) { Object.keys(PM_THREADS).forEach(k => delete PM_THREADS[k]); threads.forEach(([id, t]) => { PM_THREADS[id] = t; }); }
 };
 S9.applyPmMsgs = (id, list) => { PM_MSGS[id] = list; };
-S9.pmUnreadCount = () => myChars().reduce((n, c) => n + pmThreadsOf(c.id).filter(([, t]) => pmUnread(t)).length, 0);
+S9.pmUnreadCount = () => myChars().reduce((n, c) => n + pmThreadsOf(c.id).filter(([, t]) => pmUnread(t)).length, 0) + pmMjThreads().filter(([, t]) => pmUnread(t)).length;
 // Habillage : codes S9-01… des personnages, lignes d'écran et scintillement (case en bas de l'accueil, gardée sur l'appareil).
 const S9_CODES = { echo: '01', prism: '02', joy: '03', tala: '04', aaron: '05', yololo: '06' };
 S9.code = id => S9_CODES[id] || String(C.findIndex(c => c.id === id) + 1).padStart(2, '0');

@@ -201,6 +201,35 @@ const ok = (cond, label) => { console.log((cond ? '  ok  ' : '  ÉCHEC ') + labe
   const nd = await nono.textContent('#view');
   ok(nd.includes('GridRunner') && nd.includes('AngelSparkle007') && nd.includes('PrismQueen'), 'Nono voit Aaron, Joy et Prism dans « Découvrir »');
   ok(await nono.evaluate(() => Object.keys(PM_THREADS).length) === 0, 'Nono ne voit aucune conversation des autres');
+  // PNJ joué par l'administrateur
+  ok(await ed.locator('[data-pm-mjnew]').count() === 0 && await ed.locator('[data-pm-tab="mj"]').count() === 0, 'Eden n\'a pas les PNJ du MJ');
+  ok(await nono.locator('[data-pm-mjnew="prism"]').count() === 1, 'Nono : « Écrire en tant que PNJ » sur le profil de Prism');
+  await nono.click('[data-pm-mjnew="prism"]'); await nono.waitForTimeout(100);
+  ok(await nono.locator('[data-pm-mjto="echo"]').count() === 0, 'pas de PNJ vers son propre personnage');
+  await nono.click('[data-pm-mjgo]'); ok((await nono.textContent('#mj-msg')).includes('nom du PNJ'), 'nom et message obligatoires');
+  await nono.fill('#mj-name', 'Lenny'); await nono.fill('#mj-age', '31'); await nono.fill('#mj-job', 'barman'); await nono.click('[data-pm-mjtone="taquin"]');
+  await nono.fill('#mj-text', 'Tu passes au Tural ce soir ?'); await nono.click('[data-pm-mjgo]'); await nono.waitForTimeout(1500);
+  d = await db(nono);
+  const mj = Object.entries(d).find(([k, v]) => /^pm_threads\/mj-prism-[^/]+$/.test(k));
+  ok(!!mj && mj[1].npc?.mj === true && mj[1].npc.name === 'Lenny' && mj[1].b === null && JSON.stringify(mj[1].players.sort()) === '["jynette","nono"]', 'conversation PNJ Lenny → Prism, entre Nono et Jynette');
+  ok(Object.entries(d).some(([k, v]) => k.startsWith(mj[0] + '/msgs/') && v.from === 'npc' && v.text === 'Tu passes au Tural ce soir ?'), 'message du PNJ enregistré');
+  ok(Object.values(d).some(v => v?.to === 'jynette' && v?.key?.startsWith?.('pm:' + mj[0].split('/')[1]) && v.text === 'Pixel Meet · nouveau message'), 'nouvelle discrète pour Jynette');
+  ok((await nono.textContent('.pm-convo')).includes('Lenny → PrismQueen'), 'Nono est dans la conversation, côté PNJ');
+  await nono.evaluate(() => { pmView.thread = null; pmView.tab = 'mj'; go('pm'); });
+  await jy.waitForTimeout(500); await jy.evaluate(() => { pmView.as = 'prism'; pmView.thread = null; pmView.tab = 'inbox'; go('pm'); }); await jy.waitForTimeout(300);
+  ok((await jy.textContent('.pm-inbox')).includes('Lenny'), 'Jynette reçoit le message de Lenny');
+  await jy.click(`[data-pm-thread="${mj[0].split('/')[1]}"]`); await jy.waitForTimeout(600);
+  ok((await jy.textContent('.pm-convo')).includes('Ce PNJ peut te répondre'), 'Jynette peut répondre au PNJ');
+  await jy.fill('#pm-text', 'Peut-être…'); await jy.click('[data-pm-send]'); await jy.waitForTimeout(1500);
+  d = await db(jy);
+  ok(Object.values(d).some(v => v?.to === 'nono' && v?.text === 'Pixel Meet · réponse à Lenny'), 'nouvelle pour Nono');
+  await nono.waitForTimeout(500); await nono.evaluate(() => { pmView.thread = null; pmView.tab = 'mj'; go('pm'); }); await nono.waitForTimeout(300);
+  ok((await nono.textContent('[data-pm-tab="mj"]')).includes('(1)'), 'onglet PNJ (MJ) : 1 réponse non lue');
+  await nono.click(`[data-pm-thread="${mj[0].split('/')[1]}"]`); await nono.waitForTimeout(600);
+  ok((await nono.textContent('.pm-convo')).includes('Peut-être…'), 'Nono lit la réponse de Prism');
+  await nono.fill('#pm-text', 'Je te garde une place.'); await nono.click('[data-pm-mjsend]'); await nono.waitForTimeout(1200);
+  ok(await nono.evaluate(p => MOCK_WRITES.filter(w => w[0] === 'set' && w[1].startsWith(p + '/msgs/') && w[2].from === 'npc').length, mj[0]) === 2, 'deuxième message du PNJ envoyé');
+  ok(await ed.evaluate(id => !PM_THREADS[id], mj[0].split('/')[1]), 'Eden ne voit pas cette conversation');
 
   console.log('Mise en page');
   for (const [p, n] of [[nono, 'Nono'], [ed, 'Eden']]) {
