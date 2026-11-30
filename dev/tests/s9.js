@@ -207,11 +207,14 @@ const ok = (cond, label) => { console.log((cond ? '  ok  ' : '  ÉCHEC ') + labe
   await nono.click('[data-pm-mjnew="prism"]'); await nono.waitForTimeout(100);
   ok(await nono.locator('[data-pm-mjto="echo"]').count() === 0, 'pas de PNJ vers son propre personnage');
   await nono.click('[data-pm-mjgo]'); ok((await nono.textContent('#mj-msg')).includes('nom du PNJ'), 'nom et message obligatoires');
+  await nono.setInputFiles('#mj-file', path.join(__dirname, '..', '..', 'icon-192.png')); await nono.waitForTimeout(800);
   await nono.fill('#mj-name', 'Lenny'); await nono.fill('#mj-age', '31'); await nono.fill('#mj-job', 'barman'); await nono.click('[data-pm-mjtone="taquin"]');
   await nono.fill('#mj-text', 'Tu passes au Tural ce soir ?'); await nono.click('[data-pm-mjgo]'); await nono.waitForTimeout(1500);
   d = await db(nono);
   const mj = Object.entries(d).find(([k, v]) => /^pm_threads\/mj-prism-[^/]+$/.test(k));
   ok(!!mj && mj[1].npc?.mj === true && mj[1].npc.name === 'Lenny' && mj[1].b === null && JSON.stringify(mj[1].players.sort()) === '["jynette","nono"]', 'conversation PNJ Lenny → Prism, entre Nono et Jynette');
+  ok(mj[1].npc.photo?.startsWith('data:image/'), 'photo du PNJ enregistrée');
+  ok(await nono.locator('.pm-head .pm-npc-ph img').count() === 1, 'photo du PNJ dans la conversation, modifiable par Nono');
   ok(Object.entries(d).some(([k, v]) => k.startsWith(mj[0] + '/msgs/') && v.from === 'npc' && v.text === 'Tu passes au Tural ce soir ?'), 'message du PNJ enregistré');
   ok(Object.values(d).some(v => v?.to === 'jynette' && v?.key?.startsWith?.('pm:' + mj[0].split('/')[1]) && v.text === 'Pixel Meet · nouveau message'), 'nouvelle discrète pour Jynette');
   ok((await nono.textContent('.pm-convo')).includes('Lenny → PrismQueen'), 'Nono est dans la conversation, côté PNJ');

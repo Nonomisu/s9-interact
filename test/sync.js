@@ -220,6 +220,7 @@ window.RP_SYNC = {
   },
   s9PmSeen: id => noWrites ? Promise.resolve() : updateDoc(doc(db, 'pm_threads', id), new FieldPath('seen', me), Date.now()).catch(() => {}),
   s9PmOpen: id => S9open(id),
+  s9PmNpc: (id, npc) => noWrites ? Promise.resolve() : updateDoc(doc(db, 'pm_threads', id), { npc }).catch(report),
 };
 // Messages d'une conversation Pixel Meet : écoutés seulement une fois la conversation ouverte.
 const pmOpen = new Set();

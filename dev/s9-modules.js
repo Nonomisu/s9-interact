@@ -273,7 +273,8 @@ const pmPix = name => { let h = 0; for (const ch of String(name)) h = (h * 31 + 
   const col = ['#ff3d9a', '#2ff5dc', '#d4ff09', '#b24bff', '#ff8a1f', '#3dff6e', '#2b8cff'][h % 7]; let r = '';
   for (let y = 0; y < 8; y++) for (let x = 0; x < 4; x++) { h = (h * 1103515245 + 12345) >>> 0; if ((h >> 16) % 3 === 0) r += `<rect x="${x}" y="${y}" width="1" height="1"/><rect x="${7 - x}" y="${y}" width="1" height="1"/>`; }
   return `<svg class="pm-px" viewBox="-1 -1 10 10" aria-hidden="true"><rect x="-1" y="-1" width="10" height="10" fill="#140c2c"/><g fill="${col}">${r}</g></svg>`; };
-const pmAv = (t, id) => { const o = t.a === id ? t.b : t.a, ph = o && PM_PROFILES[o]?.photo; return ph ? `<img class="pm-px" src="${ph}" alt="">` : pmPix(pmName(t, id)); };
+const pmAv = (t, id) => { const o = t.a === id ? t.b : t.a, ph = o ? PM_PROFILES[o]?.photo : t.npc?.photo; return ph ? `<img class="pm-px" src="${ph}" alt="">` : pmPix(pmName(t, id)); };
+const pmNpcAv = t => t.npc?.photo ? `<img class="pm-px" src="${t.npc.photo}" alt="">` : pmPix(t.npc?.name || '?');
 const pmProfileHtml = (id, own) => { const p = PM_PROFILES[id]; if (!p) return '';
   return `<article class="pm-card" style="--c:${s9col(id)}">
     ${p.photo ? `<div class="pm-photo"><img src="${p.photo}" alt="">${p.age ? `<span>${esc(String(p.age))} ans</span>` : ''}</div>` : ''}
@@ -329,23 +330,25 @@ const pmMjHtml = () => { const list = pmMjThreads();
     <p class="reserved">Réservé à l'administrateur. Tu écris en tant que PNJ ; le personnage reçoit le message comme une accroche et peut te répondre.</p>
     <p class="home-links"><button type="button" class="btn primary" data-pm-mjnew="">${icon('plus')}Nouveau message de PNJ</button></p></section>
     ${list.length ? `<ul class="pm-inbox">${list.map(([id, t]) => `<li><button type="button" class="pm-thread ${pmUnread(t) ? 'unread' : ''}" data-pm-thread="${id}">
-      ${pmPix(t.npc.name)}<span class="pm-nm">${esc(t.npc.name)} → ${esc(PM_PROFILES[t.a]?.pseudo || nameOf(t.a))} <small>${esc(nameOf(t.a))}</small></span>
+      ${pmNpcAv(t)}<span class="pm-nm">${esc(t.npc.name)} → ${esc(PM_PROFILES[t.a]?.pseudo || nameOf(t.a))} <small>${esc(nameOf(t.a))}</small></span>
       <span class="pm-pv">${esc(t.last || '')}</span><span class="pm-tm">${s9time(t.at)}</span></button></li>`).join('')}</ul>` : '<p class="reserved">Aucune conversation de PNJ pour l\'instant.</p>'}`; };
 const pmMjThreadHtml = (id, t) => {
   const msgs = (PM_MSGS[id] || []).slice().sort((a, b) => a.at - b.at), to = PM_PROFILES[t.a]?.pseudo || nameOf(t.a);
   return `<section class="pm-convo">
     <p><button type="button" class="chip-link" data-pm-tab="mj">${icon('back')}PNJ (MJ)</button></p>
-    <div class="pm-head">${pmPix(t.npc.name)}<b>${esc(t.npc.name)} → ${esc(to)}</b><span>${esc(String(t.npc.age || ''))} ans · ${esc(t.npc.job || '')} · joué par toi</span></div>
+    <div class="pm-head"><label class="pm-npc-ph" title="Changer la photo du PNJ"><input type="file" accept="image/*" data-pm-npcph="${id}" hidden>${pmNpcAv(t)}<span class="pm-npc-cam">${icon('camera')}</span></label><b>${esc(t.npc.name)} → ${esc(to)}</b><span>${esc(String(t.npc.age || ''))} ans · ${esc(t.npc.job || '')} · joué par toi</span></div>
     ${msgs.map(m => `<div class="pm-bub ${m.from === 'npc' ? 'me' : 'them'}">${esc(m.text)}<small>${s9hour(m.at)}</small></div>`).join('') || '<p class="reserved">Chargement…</p>'}
     <div class="special-row"><textarea id="pm-text" maxlength="800" placeholder="Écrire en tant que ${esc(t.npc.name)}…"></textarea></div>
     <p class="home-links"><button type="button" class="btn" data-pm-mjsend="${id}">Envoyer</button></p>
     <p class="reserved">${esc(nameOf(t.a))} voit ce message comme venant de ${esc(t.npc.name)}.</p>
   </section>`;
 };
-const openPmMj = to => { const targets = Object.keys(PM_PROFILES).filter(id => playerOf(id) !== me), sel = to || targets[0];
+let mjPhoto = null;
+const openPmMj = to => { mjPhoto = null; const targets = Object.keys(PM_PROFILES).filter(id => playerOf(id) !== me), sel = to || targets[0];
   if (!targets.length) return;
   s9sheet(`<div class="s9-row"><h2>${icon('users')}Message de PNJ</h2><button type="button" class="link ico-btn" data-s9-close aria-label="Fermer">${icon('cross')}</button></div>
     <div class="s9-field"><span>À</span><div class="place-list">${targets.map(id => `<button type="button" data-pm-mjto="${id}" aria-pressed="${id === sel}">${esc(PM_PROFILES[id].pseudo || nameOf(id))} · ${esc(nameOf(id))}</button>`).join('')}</div></div>
+    <label class="s9-pick sm"><input type="file" accept="image/*" id="mj-file" hidden><span id="mj-prev">${icon('camera')}Photo du PNJ (facultatif)</span></label>
     <label class="s9-field"><span>Nom du PNJ</span><input type="text" id="mj-name" maxlength="40" placeholder="ex. : Lenny"></label>
     <label class="s9-field"><span>Âge</span><input type="text" id="mj-age" maxlength="3" inputmode="numeric"></label>
     <label class="s9-field"><span>Métier</span><input type="text" id="mj-job" maxlength="60"></label>
@@ -375,6 +378,10 @@ const openPmEdit = id => { const p = PM_PROFILES[id] || {};
     <button type="button" class="btn primary" data-pm-save="${id}">Enregistrer</button>`, 's9-pink'); };
 let pmPhoto;
 document.addEventListener('change', async e => {
+  if (e.target.id === 'mj-file' && e.target.files[0]) { try { mjPhoto = await s9photo(e.target.files[0], 60e3, 480); document.getElementById('mj-prev').innerHTML = `<img src="${mjPhoto}" alt="">Photo du PNJ`; } catch { mjPhoto = null; } }
+  const np = e.target.dataset?.pmNpcph;
+  if (np && e.target.files[0] && pmIsMj(PM_THREADS[np])) { try { const ph = await s9photo(e.target.files[0], 60e3, 480), th = PM_THREADS[np];
+    th.npc = { ...th.npc, photo: ph }; window.RP_SYNC?.s9PmNpc?.(np, th.npc); renderPm(); } catch {} }
   if (e.target.id === 'pm-file' && e.target.files[0]) { try { pmPhoto = await s9photo(e.target.files[0]); document.getElementById('pm-prev').innerHTML = `<img src="${pmPhoto}" alt="">Photo du profil`; } catch { pmPhoto = undefined; } }
 });
 document.addEventListener('input', e => {
@@ -419,7 +426,7 @@ document.addEventListener('click', e => {
     if (!to || !name || !text) return msg.textContent = 'Indique au moins le nom du PNJ et le message.';
     const at = Date.now(), id = `mj-${to}-${at.toString(36)}`,
       npc = { name, age: document.getElementById('mj-age').value.trim(), job: document.getElementById('mj-job').value.trim(),
-        tone: document.querySelector('[data-pm-mjtone][aria-pressed="true"]')?.dataset.pmMjtone || 'classique', mj: true };
+        tone: document.querySelector('[data-pm-mjtone][aria-pressed="true"]')?.dataset.pmMjtone || 'classique', mj: true, ...(mjPhoto ? { photo: mjPhoto } : {}) };
     PM_THREADS[id] = { a: to, b: null, npc, players: [...new Set([playerOf(to), me])], last: '', at, lastBy: me, seen: {} };
     pmMjPost(id, PM_THREADS[id], text); pmView.tab = 'mj'; pmView.thread = id; s9close(); go('pm'); return; }
   const ms = t.closest('[data-pm-mjsend]');

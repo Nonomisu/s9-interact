@@ -871,6 +871,14 @@ button.link.danger { color: #e0a24d; }
 :root.t-s9 .g-event { border-color: var(--rule); background: rgba(24,16,52,.78); }
 :root.t-s9 .g-event b { color: var(--signal); }
 :root.t-s9 .check-inline input[type=checkbox], :root.t-s9 .act input[type=checkbox] { accent-color: var(--accent); }
+
+/* Pixel Meet : photo du PNJ (côté MJ, touche pour la changer) */
+.pm-npc-ph { position: relative; cursor: pointer; display: inline-block; }
+.pm-npc-cam { position: absolute; right: -4px; bottom: -4px; background: var(--bg, #0b0718); border: 1px solid #d4ff09; border-radius: 50%; padding: 2px; line-height: 0; }
+.pm-npc-cam .ico { width: 12px; height: 12px; }
+.pm-head .pm-npc-ph { grid-row: span 2; }
+.pm-head .pm-npc-ph .pm-px { grid-row: auto; }
+.pm-head .pm-npc-cam { color: #d4ff09; font-size: 0; }
 /* S9-MODULES-CSS (fin) */
 
 .join-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .35rem 0 .1rem; }
@@ -939,6 +947,6 @@ button.link.danger { color: #e0a24d; }
 <div class="sync-state" id="sync-state" aria-live="polite"></div>
 </div>
 
-<script src="app.js?v=993edd60d7" charset="utf-8"></script>
-<script type="module" src="sync.js?v=f7e149b446"></script>
+<script src="app.js?v=5539652bf3" charset="utf-8"></script>
+<script type="module" src="sync.js?v=dff9d01b3d"></script>
 
