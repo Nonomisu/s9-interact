@@ -878,6 +878,15 @@ button.link.danger { color: #e0a24d; }
 .pm-head .pm-npc-ph { grid-row: span 2; }
 .pm-head .pm-npc-ph .pm-px { grid-row: auto; }
 .pm-head .pm-npc-cam { color: #d4ff09; font-size: 0; }
+
+/* Pixel Meet : bouton discret du MJ (fantôme) en bas à droite de la carte */
+.pm-card { position: relative; }
+.pm-mj-btn { position: absolute; right: .6rem; bottom: .6rem; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; padding: 0;
+  background: transparent; color: #d4ff09; border: 1px solid color-mix(in srgb, #d4ff09 45%, transparent); opacity: .75; cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.pm-mj-btn:hover, .pm-mj-btn:focus-visible { opacity: 1; background: color-mix(in srgb, #d4ff09 12%, transparent); }
+.pm-mj-btn .ico { width: 1.25rem; height: 1.25rem; margin: 0; }
+.pm-card:has(.pm-mj-btn) .pm-body { padding-bottom: 2.6rem; }
 /* S9-MODULES-CSS (fin) */
 
 .join-pick { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin: .35rem 0 .1rem; }
@@ -946,6 +955,6 @@ button.link.danger { color: #e0a24d; }
 <div class="sync-state" id="sync-state" aria-live="polite"></div>
 </div>
 
-<script src="app.js?v=5539652bf3" charset="utf-8"></script>
+<script src="app.js?v=09347dea00" charset="utf-8"></script>
 <script type="module" src="sync.js?v=dff9d01b3d"></script>
 

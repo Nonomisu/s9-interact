@@ -3136,6 +3136,7 @@ const weOf = id => Object.entries(WE_ACC).filter(([, a]) => a.char === id).map((
 // (tous les joueurs ; les conversations restent réservées à leurs participants). pm_threads/{id} : { a, b (perso ou null), npc?, players, last, at, seen: { joueur: ms } },
 // messages dans pm_threads/{id}/msgs. Les accroches de PNJ sont écrites par le service s9-pixel du VPS (étape 6).
 const PM_PROFILES = {}, PM_THREADS = {}, PM_MSGS = {};
+ICONS.ghost = '<path d="M6 20V10a6 6 0 0 1 12 0v10l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5z"/><path d="M10 10.5v1M14 10.5v1"/>';
 const pmView = { tab: 'inbox', thread: null, as: null };
 const PM_FIELDS = [['pseudo', 'Pseudo', 30], ['age', 'Âge', 3], ['genre', 'Genre', 20], ['metier', 'Métier', 60], ['vit', 'Vit à', 60], ['traine', 'Traîne à', 60],
   ['trait', 'Trait de caractère', 40], ['cherche', 'Cherche', 120], ['interet', 'Intéressé·e par', 200], ['passions', 'Passions', 400], ['naime', "N'aime pas", 160]];
@@ -3165,7 +3166,7 @@ const pmProfileHtml = (id, own) => { const p = PM_PROFILES[id]; if (!p) return '
       ${p.bio ? `<p class="pm-bio">${esc(p.bio)}</p>` : ''}
       ${own ? `<button type="button" class="btn" data-pm-edit="${id}">${icon('pencil')} Modifier le profil</button>`
         : (pmAs() ? `<button type="button" class="btn" data-pm-write="${id}">${icon('send')} Envoyer un message</button>` : '')
-          + (isAdminMe() && playerOf(id) !== me ? ` <button type="button" class="btn" data-pm-mjnew="${id}">${icon('users')} Écrire en tant que PNJ</button>` : '')}
+          + (isAdminMe() && playerOf(id) !== me ? `<button type="button" class="pm-mj-btn" data-pm-mjnew="${id}" title="Écrire en tant que PNJ" aria-label="Écrire en tant que PNJ">${icon('ghost')}</button>` : '')}
     </div></article>`; };
 function renderPm() {
   root.className = 't-s9';

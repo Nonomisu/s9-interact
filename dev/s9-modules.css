@@ -239,3 +239,12 @@
 .pm-head .pm-npc-ph { grid-row: span 2; }
 .pm-head .pm-npc-ph .pm-px { grid-row: auto; }
 .pm-head .pm-npc-cam { color: #d4ff09; font-size: 0; }
+
+/* Pixel Meet : bouton discret du MJ (fantôme) en bas à droite de la carte */
+.pm-card { position: relative; }
+.pm-mj-btn { position: absolute; right: .6rem; bottom: .6rem; width: 2.2rem; height: 2.2rem; display: grid; place-items: center; padding: 0;
+  background: transparent; color: #d4ff09; border: 1px solid color-mix(in srgb, #d4ff09 45%, transparent); opacity: .75; cursor: pointer;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }
+.pm-mj-btn:hover, .pm-mj-btn:focus-visible { opacity: 1; background: color-mix(in srgb, #d4ff09 12%, transparent); }
+.pm-mj-btn .ico { width: 1.25rem; height: 1.25rem; margin: 0; }
+.pm-card:has(.pm-mj-btn) .pm-body { padding-bottom: 2.6rem; }
