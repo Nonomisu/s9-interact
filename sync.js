@@ -172,6 +172,18 @@ window.RP_SYNC = {
     const reg = await swReg; if (!reg) return 'unsupported';
     return Notification.permission === 'granted' && await reg.pushManager.getSubscription() ? 'on' : 'off';
   },
+  // À chaque ouverture : l'abonnement de cet appareil est réenregistré (si le service l'avait supprimé), et s'il a disparu
+  // du téléphone alors que l'autorisation est toujours donnée (iOS le fait parfois tout seul), on tente de le recréer sans rien demander.
+  // welcomedAt : pas de nouvelle notification de bienvenue pour une simple réparation.
+  pushHeal: async () => {
+    if (!pushSupported() || Notification.permission !== 'granted') return false;
+    const reg = await swReg; if (!reg) return false;
+    let sub = await reg.pushManager.getSubscription(), healed = false;
+    if (!sub) { try { await navigator.serviceWorker.ready; sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(VAPID_PUBLIC) }); healed = true; } catch { return false; } }
+    const j = sub.toJSON();
+    await setDoc(await subRef(j.endpoint), { endpoint: j.endpoint, keys: j.keys, device: navigator.userAgent.slice(0, 200), seenAt: serverTimestamp(), ...(healed ? { welcomedAt: serverTimestamp() } : {}) }, { merge: true }).catch(() => {});
+    return healed;
+  },
   enablePush: async () => {
     const perm = await Notification.requestPermission();      // doit partir pendant le geste (iOS)
     if (perm !== 'granted') throw new Error('autorisation refusée');
@@ -293,7 +305,7 @@ async function boot() {
   started = true;
   $('login').hidden = true;
   A.start();
-  window.RP_PUSH?.refresh();
+  window.RP_PUSH?.refresh(true);   // et répare l'abonnement de cet appareil si besoin
   if (window.RP_ADMIN) window.RP_ADMIN_UI?.refresh();
   // « Mise à jour des fiches » : fiches recopiées de Journée RP validées, envoyées sur le salon commun avant de rendre la main.
   await window.RP_DISCORD?.updateMirrors?.();
