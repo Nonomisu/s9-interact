@@ -161,7 +161,8 @@ const ok = (cond, label) => { console.log((cond ? '  ok  ' : '  ÉCHEC ') + labe
   await jy.evaluate(() => { weView.acc = 'prism.atelier'; go('we'); }); await jy.waitForTimeout(200);
   await jy.click('[data-we-edit="prism.atelier"]'); await jy.waitForTimeout(100);
   ok(await jy.isDisabled('#wa-h'), 'Jynette ne peut pas changer le pseudo de son compte');
-  await jy.click('[data-s9-close]');
+  await jy.fill('#wa-fol', '12500'); await jy.click('[data-we-save]'); await jy.waitForTimeout(800);
+  ok((await jy.textContent('.we-counts')).replace(/\s/g, ' ').includes('12 500 abonnés') && (await db(jy))['we_accounts/prism.atelier']?.followers === '12500', 'nombre d\'abonnés affiché et enregistré');
   await ed.evaluate(() => { weView.acc = 'prism.atelier'; go('we'); }); await ed.waitForTimeout(200);
   ok(await ed.locator('[data-we-edit]').count() === 0, 'Eden ne peut pas modifier le compte de Prism');
   await nono.evaluate(() => { weView.acc = 'angelsparkle'; go('we'); }); await nono.waitForTimeout(200);

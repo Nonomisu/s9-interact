@@ -141,7 +141,7 @@ function renderWeProfile(h, a) {
     <p><button type="button" class="chip-link" data-we-acc="">${icon('back')}<span class="we-logo sm">ωondereye</span></button></p>
     <header class="we-prof" style="--c:${s9col(a.char)}">${weAv(h, 'lg')}
       <div><h1>${esc(a.name)}</h1><p class="we-handle">@${esc(h)} ${a.type === 'pro' ? '<span class="we-pro">PRO</span>' : ''}</p>
-        <p class="we-counts"><span><b>${posts.length}</b> publications</span><span><b>${fol}</b> j'aime reçus</span></p></div></header>
+        <p class="we-counts"><span><b>${posts.length}</b> publications</span>${a.followers ? `<span><b>${esc(weFol(a.followers))}</b> abonnés</span>` : ''}<span><b>${fol}</b> j'aime reçus</span></p></div></header>
     ${a.bio ? `<p class="we-bio">${esc(a.bio)}</p>` : ''}
     ${others.length ? `<section><h2>Autres comptes de ${esc(c.name)}</h2><p class="home-links">${others.map(([k]) => `<button type="button" class="chip-link" data-we-acc="${esc(k)}">@${esc(k)}</button>`).join('')}</p></section>` : ''}
     <p class="home-links"><button type="button" class="chip-link" data-go="${c.id}">${icon('heartbeat')}Fiche du jour de ${esc(c.name)}</button>
@@ -168,6 +168,7 @@ const openWeAcc = (h = null) => {
     <div class="s9-field"><span>Personnage</span><div class="place-list">${mine.map((c, i) => `<button type="button" data-we-char="${c.id}" aria-pressed="${a ? a.char === c.id : i === 0}" ${a ? 'disabled' : ''}>${esc(c.name)}</button>`).join('')}</div></div>
     <label class="s9-field"><span>Pseudo (sans @)</span><input type="text" id="wa-h" maxlength="24" value="${esc(h || '')}" ${a && !adm ? 'disabled' : ''} placeholder="ex. : prism.atelier" autocapitalize="off">${adm ? '<small class="reserved">Administrateur : tu peux corriger le pseudo. Les publications, j\'aime et commentaires suivent.</small>' : ''}</label>
     <label class="s9-field"><span>Nom affiché</span><input type="text" id="wa-name" maxlength="40" value="${esc(a?.name || '')}"></label>
+    <label class="s9-field"><span>Nombre d'abonnés</span><input type="text" id="wa-fol" maxlength="12" value="${esc(a?.followers || '')}" placeholder="ex. : 1250 ou 12,4 k" inputmode="decimal"></label>
     <label class="s9-field"><span>Bio</span><textarea id="wa-bio" maxlength="200">${esc(a?.bio || '')}</textarea></label>
     <div class="s9-field"><span>Type</span><div class="place-list">${[['perso', 'Personnel'], ['pro', 'Pro (boutique, scène…)']].map(([k, l]) => `<button type="button" data-we-type="${k}" aria-pressed="${(a?.type || 'perso') === k}">${l}</button>`).join('')}</div></div>
     <label class="s9-pick sm"><input type="file" accept="image/*" id="wa-file" hidden><span id="wa-prev">${a?.avatar ? `<img src="${a.avatar}" alt="">` : icon('camera')}Photo de profil (facultatif)</span></label>
@@ -227,7 +228,7 @@ document.addEventListener('click', e => {
     if (h !== old && WE_ACC[h]) return msg.textContent = 'Ce pseudo est déjà pris.';
     const char = old ? WE_ACC[old].char : document.querySelector('[data-we-char][aria-pressed="true"]').dataset.weChar;
     const a = { char, type: document.querySelector('[data-we-type][aria-pressed="true"]').dataset.weType, name: document.getElementById('wa-name').value.trim() || nameOf(char),
-      bio: document.getElementById('wa-bio').value.trim(), avatar: waAvatar !== undefined ? waAvatar : (WE_ACC[old]?.avatar || null),
+      bio: document.getElementById('wa-bio').value.trim(), followers: document.getElementById('wa-fol').value.trim(), avatar: waAvatar !== undefined ? waAvatar : (WE_ACC[old]?.avatar || null),
       player: WE_ACC[old]?.player || playerOf(char) };
     if (old && h !== old) {   // correction du pseudo par l'administrateur : le compte et ses traces changent de nom
       weRename(old, h); WE_ACC[h] = a; delete WE_ACC[old];
@@ -243,6 +244,8 @@ S9.applyWe = (accs, posts) => {
   if (accs) { Object.keys(WE_ACC).forEach(k => delete WE_ACC[k]); accs.forEach(([h, a]) => { WE_ACC[h] = a; }); }
   if (posts) { Object.keys(WE_POSTS).forEach(k => delete WE_POSTS[k]); posts.forEach(([id, p]) => { WE_POSTS[id] = p; }); }
 };
+// Abonnés : nombre saisi librement par le joueur (« 1250 » s'affiche « 1 250 », « 12,4 k » tel quel).
+const weFol = v => /^\d+$/.test(String(v).replace(/\s/g, '')) ? Number(String(v).replace(/\s/g, '')).toLocaleString('fr-FR') : String(v);
 // Renomme un pseudo dans les publications chargées (compte, j'aime, commentaires).
 const weRename = (old, h) => Object.values(WE_POSTS).forEach(p => { if (!p) return;
   if (p.acc === old) p.acc = h;
